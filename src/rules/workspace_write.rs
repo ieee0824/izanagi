@@ -47,9 +47,9 @@ impl WorkspaceWriteRule {
 }
 
 fn host_execution_path(path: &Path) -> bool {
-    let components: Vec<_> = path.components().collect();
-    if components.iter().any(|component| {
-        matches!(component, Component::Normal(name) if *name == ".git" || *name == ".vscode" || *name == ".idea")
+    if path.components().any(|component| {
+        matches!(component, Component::Normal(name) if
+            name == ".git" || name == ".vscode" || name == ".idea" || name == ".claude")
     }) {
         return true;
     }
@@ -67,6 +67,9 @@ fn host_execution_path(path: &Path) -> bool {
                     | "tox.ini"
                     | ".npmrc"
                     | ".yarnrc.yml"
+                    | ".mcp.json"
+                    | "CLAUDE.md"
+                    | "AGENTS.md"
             )
         )
 }
@@ -155,6 +158,36 @@ mod tests {
             "/workspace-other/.git/config",
             "/workspace/.git-backup/config",
             "/workspace/src/main.rs",
+        ] {
+            assert!(
+                rule.check(&event(path, Some(1), SyscallResult::Unknown))
+                    .is_none(),
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn agent_configuration_write_intent_warns_only_in_shared_roots() {
+        let rule = WorkspaceWriteRule::new(&["/host/project".into()], "/workspace");
+        for path in [
+            "/workspace/.claude/settings.json",
+            "/host/project/.claude/hooks/hooks.json",
+            ".claude/agents/reviewer.md",
+            "/workspace/.mcp.json",
+            "/workspace/CLAUDE.md",
+            "/workspace/subproject/AGENTS.md",
+        ] {
+            let write = event(path, Some(1), SyscallResult::Unknown);
+            assert!(rule.check(&write).is_some(), "{path}");
+            let read = event(path, Some(0), SyscallResult::Ok(4));
+            assert!(rule.check(&read).is_none(), "{path}");
+        }
+        for path in [
+            "/other/.claude/settings.json",
+            "/workspace-other/.mcp.json",
+            "/workspace/.claude-backup/settings.json",
+            "/workspace/AGENTS.md.example",
         ] {
             assert!(
                 rule.check(&event(path, Some(1), SyscallResult::Unknown))
