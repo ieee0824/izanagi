@@ -92,6 +92,8 @@ pub struct InitializeResult {
     pub capabilities: ServerCapabilities,
     #[serde(rename = "serverInfo")]
     pub server_info: ServerInfo,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
 }
 
 /// Server capabilities advertised during initialization.
@@ -201,7 +203,7 @@ pub fn tool_definitions() -> Vec<Tool> {
 fn sandbox_status_tool() -> Tool {
     Tool {
         name: "sandbox_status".to_string(),
-        description: "Returns the current sandbox status.".to_string(),
+        description: "Check whether the configured Izanagi sandbox is running before executing project commands.".to_string(),
         input_schema: serde_json::json!({
             "type": "object",
             "properties": {},
@@ -214,7 +216,9 @@ fn sandbox_status_tool() -> Tool {
 fn sandbox_exec_tool() -> Tool {
     Tool {
         name: "sandbox_exec".to_string(),
-        description: "Executes a command inside the sandbox and returns its output.".to_string(),
+        description: "Run a program with arguments inside the sandbox and return its output. \
+            Prefer this to the host shell for dependency installation, builds and tests."
+            .to_string(),
         input_schema: serde_json::json!({
             "type": "object",
             "properties": {
@@ -237,9 +241,9 @@ fn sandbox_exec_tool() -> Tool {
 fn sandbox_shell_tool() -> Tool {
     Tool {
         name: "sandbox_shell".to_string(),
-        description:
-            "Executes a shell command inside the sandbox via /bin/sh -c and returns its output."
-                .to_string(),
+        description: "Run a command that needs shell syntax inside the sandbox via /bin/sh -c. \
+            Use sandbox_exec instead when a program and its arguments are enough."
+            .to_string(),
         input_schema: serde_json::json!({
             "type": "object",
             "properties": {
@@ -377,10 +381,16 @@ mod tests {
                 name: "izanagi".to_string(),
                 version: env!("CARGO_PKG_VERSION").to_string(),
             },
+            instructions: Some("Use the sandbox for project commands.".into()),
         };
         let serialized = serde_json::to_string(&result).unwrap();
         let deserialized: InitializeResult = serde_json::from_str(&serialized).unwrap();
         assert_eq!(result, deserialized);
+
+        let mut legacy = serde_json::to_value(result).unwrap();
+        legacy.as_object_mut().unwrap().remove("instructions");
+        let legacy: InitializeResult = serde_json::from_value(legacy).unwrap();
+        assert_eq!(legacy.instructions, None);
     }
 
     #[test]
