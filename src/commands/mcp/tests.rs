@@ -5,7 +5,7 @@ use super::*;
 use serde_json::json;
 
 #[tokio::test]
-async fn initialize_returns_capabilities() {
+async fn initialize_returns_capabilities_and_sandbox_guidance() {
     let input = serde_json::to_string(&json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -26,6 +26,16 @@ async fn initialize_returns_capabilities() {
     assert_eq!(result["protocolVersion"], "2024-11-05");
     assert!(result["capabilities"]["tools"].is_object());
     assert_eq!(result["serverInfo"]["name"], "izanagi");
+    let guidance = result["instructions"].as_str().unwrap();
+    for expected in [
+        "sandbox_status",
+        "izanagi up",
+        "sandbox_exec",
+        "sandbox_shell",
+    ] {
+        assert!(guidance.contains(expected), "missing {expected}");
+    }
+    assert!(guidance.contains("rather than running the project command on the host"));
 }
 
 #[tokio::test]
