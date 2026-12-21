@@ -22,6 +22,13 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter};
 /// 1 行の最大バイト数 (4 MiB)。これを超える行は拒否する。
 const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
 
+const SERVER_INSTRUCTIONS: &str = "Use Izanagi to isolate commands that execute project or \
+dependency code, including dependency installation, builds, tests, and scripts. Check \
+sandbox_status first. If the sandbox is stopped, ask the user to start it with izanagi up \
+rather than running the project command on the host. Use sandbox_exec for a program and \
+arguments, or sandbox_shell only when shell syntax is needed. This guidance does not block \
+host execution.";
+
 /// MCP Server として起動し、stdin/stdout で JSON-RPC メッセージを処理する。
 ///
 /// config は不要。設定ファイルがない環境でも起動可能。
@@ -98,6 +105,7 @@ async fn handle_message(input: &str) -> Option<JsonRpcResponse> {
                     name: "izanagi".to_string(),
                     version: env!("CARGO_PKG_VERSION").to_string(),
                 },
+                instructions: Some(SERVER_INSTRUCTIONS.to_string()),
             };
             let value = serde_json::to_value(result)
                 .expect("InitializeResult のシリアライズは常に成功する");
